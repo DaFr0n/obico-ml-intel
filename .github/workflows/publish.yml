@@ -2,7 +2,7 @@ name: Build and publish Intel ML API
 
 on:
   push:
-    branches: [main]
+    branches: ["**"]
     tags: ["v*"]
   workflow_dispatch:
 
@@ -49,6 +49,31 @@ jobs:
             type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
             type=sha,format=long
             type=ref,event=tag
+            type=ref,event=branch,enable=${{ github.ref != 'refs/heads/main' }}
+
+      - name: Build for testing
+        uses: docker/build-push-action@v6
+        with:
+          context: ./upstream/ml_api
+          file: ./upstream/ml_api/Dockerfile.intel
+          platforms: linux/amd64
+          load: true
+          tags: ml-intel:test
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # GitHub's runners have no Intel GPU, so this checks the API on the CPU.
+      - name: Test the API
+        run: |
+          docker run -d --name ml -p 3335:3335 \
+            -e ML_API_GPU_PROVIDER=OpenVINOExecutionProvider -e ML_API_OPENVINO_DEVICE=CPU \
+            --entrypoint gunicorn ml-intel:test --bind 0.0.0.0:3335 --workers 1 --timeout 120 wsgi
+          for _ in $(seq 40); do
+            [ "$(curl -fsS http://localhost:3335/hc/ 2>/dev/null)" = ok ] && break
+            sleep 3
+          done
+          docker logs ml
+          test "$(curl -fsS http://localhost:3335/hc/)" = ok
 
       - name: Build and publish
         uses: docker/build-push-action@v6

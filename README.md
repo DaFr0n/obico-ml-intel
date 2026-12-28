@@ -117,11 +117,11 @@ Pull the latest published image and recreate the ML API container:
 docker pull ghcr.io/dafr0n/obico-ml-intel:latest
 ```
 
-The `latest` tag is built from the pinned source revision when this repository's `main` branch is updated. The workflow also publishes commit-SHA tags and version tags when a `v*` Git tag is pushed.
+The `latest` tag is built from the pinned source revision when this repository's `main` branch is updated. The workflow also publishes commit-SHA tags, version tags when a `v*` Git tag is pushed, and branch-name tags for testing.
 
 ## Build and package visibility
 
-GitHub Actions builds the AMD64 image and publishes it to GHCR on pushes to `main`, version tags (`v*`) and manual workflow runs. It uses the repository's built-in `GITHUB_TOKEN`; no personal access token is stored here.
+GitHub Actions builds the AMD64 image and publishes it to GHCR, after a start-up test, on pushes to any branch (`latest` only from `main`), version tags (`v*`) and manual workflow runs. It uses the repository's built-in `GITHUB_TOKEN`; no personal access token is stored here.
 
 GitHub may create the GHCR package as private initially. If the first image is not publicly pullable, open the package settings for `obico-ml-intel` on GitHub and change package visibility to **Public**.
 
