@@ -26,7 +26,7 @@ The host must provide a compatible Intel kernel graphics driver and expose `/dev
 This image builds the upstream Obico ML API at:
 
 - Source: [TheSpaghettiDetective/obico-server](https://github.com/TheSpaghettiDetective/obico-server)
-- Commit: `df8190ef7500459599ebf398c3d1f653754792fd`
+- Commit: `3c9c9d331dce33638d64bd024de84fb7119f0a1d` (release 2026.12.22)
 - Dockerfile: `ml_api/Dockerfile.intel`
 - Build context: `ml_api/`
 
