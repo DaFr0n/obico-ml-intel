@@ -1,7 +1,7 @@
 # Obico ML API — Intel OpenVINO
 
 <p align="center">
-  <img src="assets/logo.svg" alt="Obico Intel ML API community build" width="220">
+  <img src="assets/obico-ml-intel-icon.png" alt="Obico ML API icon with a camera checking a 3D print" width="160">
 </p>
 
 An unofficial community-built Intel GPU/OpenVINO image for the Obico ML API, intended for Linux x86-64 hosts with a supported Intel graphics device.
@@ -165,3 +165,7 @@ The image is built from **unmodified** upstream source, plus the default setting
 records the exact release and commit. The Obico source and this image are licensed under the AGPL-3.0; see
 [LICENSE](LICENSE). Upstream copyright notices still apply. This repository's workflow,
 logo and documentation are separate project materials.
+
+**Icon:** the Obico, Intel and OpenVINO names and logos belong to their owners. They are used
+here only to show what this image is for, and do not mean that the project is official or
+endorsed.
