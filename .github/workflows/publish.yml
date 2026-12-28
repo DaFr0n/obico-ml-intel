@@ -52,6 +52,10 @@ jobs:
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Add this image's default settings
+        if: steps.upstream.outputs.changed == 'true'
+        run: cat Dockerfile.defaults >> upstream/ml_api/Dockerfile.intel
+
       - name: Set up Docker Buildx
         if: steps.upstream.outputs.changed == 'true'
         uses: docker/setup-buildx-action@v3

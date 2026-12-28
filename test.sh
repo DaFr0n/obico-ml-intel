@@ -17,9 +17,10 @@ assert cv2.imwrite("/w/failed.png", cv2.imread("/w/full.png")[238:394, 521:721])
 docker network create "$NET" >/dev/null
 docker run -d --name t-web --network "$NET" -v "$WORK:/www:ro" python:3-alpine \
     python3 -m http.server 80 --directory /www >/dev/null
-# The same command as in the README, with a token as Obico sends it.
+# The same command as in the README, with a token as Obico sends it. OpenVINO must be
+# selected by the image itself; only the device is changed, as there is no Intel GPU here.
 docker run -d --name t-ml --network "$NET" -p 3335:3335 -e ML_API_TOKEN=test \
-    -e ML_API_GPU_PROVIDER=OpenVINOExecutionProvider -e ML_API_OPENVINO_DEVICE=CPU \
+    -e ML_API_OPENVINO_DEVICE=CPU \
     --entrypoint gunicorn "$IMAGE" --bind 0.0.0.0:3335 --workers 1 --timeout 120 wsgi >/dev/null
 for _ in $(seq 40); do
     [ "$(curl -fsS http://localhost:3335/hc/ 2>/dev/null)" = ok ] && break
@@ -27,7 +28,7 @@ for _ in $(seq 40); do
 done
 [ "$(curl -fsS http://localhost:3335/hc/)" = ok ] || die "the API did not start"
 ok "the API starts"
-docker logs t-ml 2>&1 | grep -q 'OpenVINOExecutionProvider' || die "OpenVINO is not active"
+docker logs t-ml 2>&1 | grep -q "execution providers: \['OpenVINOExecutionProvider'" || die "OpenVINO is not active"
 ok "OpenVINO is active"
 
 RESULT="$(curl -fsS -H 'Authorization: Bearer test' 'http://localhost:3335/p/?img=http://t-web/failed.png')" || die "detection failed"

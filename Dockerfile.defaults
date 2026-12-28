@@ -1,0 +1,7 @@
+
+# Added to the end of Obico's ml_api/Dockerfile.intel by DaFr0n/obico-ml-intel.
+# Use the Intel GPU unless told otherwise, and write to the log immediately. Without the
+# last line, the messages that say whether the GPU is in use never appear.
+ENV ML_API_GPU_PROVIDER=OpenVINOExecutionProvider \
+    ML_API_OPENVINO_DEVICE=GPU \
+    PYTHONUNBUFFERED=1

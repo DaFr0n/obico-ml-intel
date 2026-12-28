@@ -24,7 +24,8 @@ The host must provide a compatible Intel kernel graphics driver and expose `/dev
 ## Upstream source
 
 This image builds the ML API of the current
-[Obico Server](https://github.com/TheSpaghettiDetective/obico-server) release, unmodified:
+[Obico Server](https://github.com/TheSpaghettiDetective/obico-server) release. The code is unmodified; [`Dockerfile.defaults`](Dockerfile.defaults) only adds
+default settings:
 
 - Dockerfile: `ml_api/Dockerfile.intel`
 - Build context: `ml_api/`
@@ -111,7 +112,17 @@ Inspect startup logs:
 docker logs --tail 200 obico-ml-intel
 ```
 
-Check the ONNX Runtime provider output and OpenVINO/device initialisation messages. A successful health check confirms the API responds; it does not establish that GPU inference is active.
+Look for these lines:
+
+```text
+----- Trying to load weights: /model_cache/ml_api/onnx/model-weights.onnx - use_gpu = True -----
+ONNX Runtime execution providers: ['OpenVINOExecutionProvider', 'CPUExecutionProvider']
+Succeeded!
+```
+
+If `use_gpu = True` is followed by `Failed!` and then `use_gpu = False`, the GPU could not be
+used and detection is running on the CPU instead. The health check still says `ok` in that
+case. Messages about missing Darknet weights are normal; this image does not include them.
 
 ## Updating
 
@@ -149,7 +160,8 @@ Upstream support for Intel GPUs was contributed by
 [dalgibbard](https://github.com/dalgibbard) in
 [pull request #1170](https://github.com/TheSpaghettiDetective/obico-server/pull/1170).
 
-The image is built from **unmodified** upstream source. [`upstream.txt`](upstream.txt)
+The image is built from **unmodified** upstream source, plus the default settings in
+[`Dockerfile.defaults`](Dockerfile.defaults). [`upstream.txt`](upstream.txt)
 records the exact release and commit. The Obico source and this image are licensed under the AGPL-3.0; see
 [LICENSE](LICENSE). Upstream copyright notices still apply. This repository's workflow,
 logo and documentation are separate project materials.
