@@ -4,36 +4,60 @@ on:
   push:
     branches: ["**"]
     tags: ["v*"]
+  schedule:
+    - cron: "3 4 * * 1"   # weekly, to pick up new Obico releases
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   packages: write
+
+concurrency:
+  group: publish-${{ github.ref }}
 
 env:
   IMAGE_NAME: ghcr.io/dafr0n/obico-ml-intel
   UPSTREAM_REPOSITORY: https://github.com/TheSpaghettiDetective/obico-server.git
-  UPSTREAM_COMMIT: 3c9c9d331dce33638d64bd024de84fb7119f0a1d
 
 jobs:
   build-and-publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Check out this project
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
-      - name: Check out pinned Obico source
-        shell: bash
+      # Obico's `release` branch is its current release. Weekly runs build only when the
+      # ML API itself has changed since the last build.
+      - name: Check upstream
+        id: upstream
         run: |
-          git clone --no-checkout "${UPSTREAM_REPOSITORY}" upstream
-          git -C upstream fetch --depth 1 origin "${UPSTREAM_COMMIT}"
-          git -C upstream checkout --detach "${UPSTREAM_COMMIT}"
-          test "$(git -C upstream rev-parse HEAD)" = "${UPSTREAM_COMMIT}"
+          git clone -q --depth 1 --branch release "$UPSTREAM_REPOSITORY" upstream
+          commit="$(git -C upstream rev-parse HEAD)"
+          tree="$(git -C upstream rev-parse HEAD:ml_api)"
+          version="$(git ls-remote --tags "$UPSTREAM_REPOSITORY" | grep "^$commit" |
+            sed -nE 's#.*refs/tags/([0-9]{4}\.[0-9]+\.[0-9]+)(\^\{\})?$#\1#p' | tail -n 1)"
+          version="${version:-$(echo "$commit" | cut -c1-8)}"
+          printf 'release: %s\ncommit: %s\nml_api: %s\n' "$version" "$commit" "$tree" > "$RUNNER_TEMP/upstream.txt"
+          {
+            echo "commit=$commit"
+            echo "version=$version"
+            echo "date=$(date +%Y%m%d)"
+          } >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_EVENT_NAME" = schedule ] && grep -qx "ml_api: $tree" upstream.txt; then
+            echo "The ML API is unchanged in Obico $version. Nothing to build." >> "$GITHUB_STEP_SUMMARY"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Building Obico $version (\`$commit\`)" >> "$GITHUB_STEP_SUMMARY"
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Set up Docker Buildx
+        if: steps.upstream.outputs.changed == 'true'
         uses: docker/setup-buildx-action@v3
 
       - name: Log in to GitHub Container Registry
+        if: steps.upstream.outputs.changed == 'true'
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -41,17 +65,23 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Generate image tags and labels
+        if: steps.upstream.outputs.changed == 'true'
         id: meta
         uses: docker/metadata-action@v5
         with:
           images: ${{ env.IMAGE_NAME }}
           tags: |
             type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=raw,value=${{ steps.upstream.outputs.version }}-${{ steps.upstream.outputs.date }},enable=${{ github.ref == 'refs/heads/main' }}
             type=sha,format=long
             type=ref,event=tag
             type=ref,event=branch,enable=${{ github.ref != 'refs/heads/main' }}
+          labels: |
+            io.obico.release=${{ steps.upstream.outputs.version }}
+            io.obico.commit=${{ steps.upstream.outputs.commit }}
 
       - name: Build for testing
+        if: steps.upstream.outputs.changed == 'true'
         uses: docker/build-push-action@v6
         with:
           context: ./upstream/ml_api
@@ -62,20 +92,13 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      # GitHub's runners have no Intel GPU, so this checks the API on the CPU.
-      - name: Test the API
-        run: |
-          docker run -d --name ml -p 3335:3335 \
-            -e ML_API_GPU_PROVIDER=OpenVINOExecutionProvider -e ML_API_OPENVINO_DEVICE=CPU \
-            --entrypoint gunicorn ml-intel:test --bind 0.0.0.0:3335 --workers 1 --timeout 120 wsgi
-          for _ in $(seq 40); do
-            [ "$(curl -fsS http://localhost:3335/hc/ 2>/dev/null)" = ok ] && break
-            sleep 3
-          done
-          docker logs ml
-          test "$(curl -fsS http://localhost:3335/hc/)" = ok
+      # GitHub's runners have no Intel GPU, so this runs OpenVINO on the CPU.
+      - name: Test
+        if: steps.upstream.outputs.changed == 'true'
+        run: bash test.sh ml-intel:test
 
       - name: Build and publish
+        if: steps.upstream.outputs.changed == 'true'
         uses: docker/build-push-action@v6
         with:
           context: ./upstream/ml_api
@@ -86,3 +109,20 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # A real change to the repository, made only when upstream has released something.
+      # It also shows GitHub that the repository is in use: scheduled builds are switched
+      # off after 60 days without a commit.
+      - name: Record the upstream version
+        if: github.ref == 'refs/heads/main'
+        run: |
+          mv "$RUNNER_TEMP/upstream.txt" upstream.txt
+          git add upstream.txt
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q --author="DaFr0n <62901463+DaFr0n@users.noreply.github.com>" \
+            -m "Record upstream ${{ steps.upstream.outputs.version }}" \
+            -m "Co-Authored-By: Claude <noreply@anthropic.com>"
+          git pull -q --rebase origin main
+          git push -q origin HEAD:main

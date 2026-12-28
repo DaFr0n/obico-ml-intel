@@ -21,16 +21,20 @@ An unofficial community-built Intel GPU/OpenVINO image for the Obico ML API, int
 
 The host must provide a compatible Intel kernel graphics driver and expose `/dev/dri` to the container. GPU support depends on the exact Intel GPU, host kernel and driver combination. Seeing OpenVINO in the provider list alone does not prove inference is executing on the GPU; validate device initialisation and GPU utilisation.
 
-## Pinned upstream source
+## Upstream source
 
-This image builds the upstream Obico ML API at:
+This image builds the ML API of the current
+[Obico Server](https://github.com/TheSpaghettiDetective/obico-server) release, unmodified:
 
-- Source: [TheSpaghettiDetective/obico-server](https://github.com/TheSpaghettiDetective/obico-server)
-- Commit: `3c9c9d331dce33638d64bd024de84fb7119f0a1d` (release 2026.12.22)
 - Dockerfile: `ml_api/Dockerfile.intel`
 - Build context: `ml_api/`
+- Exact release and commit: [`upstream.txt`](upstream.txt), and the image's
+  `io.obico.release` and `io.obico.commit` labels
 
-The source revision is pinned in [the publishing workflow](.github/workflows/publish.yml), so upstream changes do not silently alter the image.
+Every Monday the [publishing workflow](.github/workflows/publish.yml) checks for a new
+release. If the ML API has changed, it builds the image, runs [`test.sh`](test.sh), and
+publishes it only if the test passes. The test runs OpenVINO on the CPU, because GitHub's
+runners have no Intel GPU.
 
 ## Requirements
 
@@ -117,11 +121,11 @@ Pull the latest published image and recreate the ML API container:
 docker pull ghcr.io/dafr0n/obico-ml-intel:latest
 ```
 
-The `latest` tag is built from the pinned source revision when this repository's `main` branch is updated. The workflow also publishes commit-SHA tags, version tags when a `v*` Git tag is pushed, and branch-name tags for testing.
+The `latest` tag is built when Obico releases a new ML API, or when this repository's `main` branch is updated. Each of these builds also gets a dated tag, such as `2026.12.22-20261228`, to return to later. The workflow also publishes commit-SHA tags, version tags when a `v*` Git tag is pushed, and branch-name tags for testing.
 
 ## Build and package visibility
 
-GitHub Actions builds the AMD64 image and publishes it to GHCR, after a start-up test, on pushes to any branch (`latest` only from `main`), version tags (`v*`) and manual workflow runs. It uses the repository's built-in `GITHUB_TOKEN`; no personal access token is stored here.
+GitHub Actions builds the AMD64 image and publishes it to GHCR, after testing it, on a weekly schedule, on pushes to any branch (`latest` only from `main`), version tags (`v*`) and manual workflow runs. It uses the repository's built-in `GITHUB_TOKEN`; no personal access token is stored here.
 
 GitHub may create the GHCR package as private initially. If the first image is not publicly pullable, open the package settings for `obico-ml-intel` on GitHub and change package visibility to **Public**.
 
@@ -137,7 +141,7 @@ GitHub may create the GHCR package as private initially. If the first image is n
 
 | Project | Used for | Licence |
 |---|---|---|
-| [Obico Server](https://github.com/TheSpaghettiDetective/obico-server) by TheSpaghettiDetective | The ML API, detection model and [`Dockerfile.intel`](https://github.com/TheSpaghettiDetective/obico-server/blob/3c9c9d331dce33638d64bd024de84fb7119f0a1d/ml_api/Dockerfile.intel) | AGPL-3.0 |
+| [Obico Server](https://github.com/TheSpaghettiDetective/obico-server) by TheSpaghettiDetective | The ML API, detection model and [`Dockerfile.intel`](https://github.com/TheSpaghettiDetective/obico-server/blob/release/ml_api/Dockerfile.intel) | AGPL-3.0 |
 | [OpenVINO](https://github.com/openvinotoolkit/openvino) by Intel | Runs the model on Intel GPUs | Apache-2.0 |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) by Microsoft | Loads the model | MIT |
 
@@ -145,8 +149,7 @@ Upstream support for Intel GPUs was contributed by
 [dalgibbard](https://github.com/dalgibbard) in
 [pull request #1170](https://github.com/TheSpaghettiDetective/obico-server/pull/1170).
 
-The image is built from **unmodified** upstream source at commit
-[`3c9c9d33`](https://github.com/TheSpaghettiDetective/obico-server/tree/3c9c9d331dce33638d64bd024de84fb7119f0a1d/ml_api)
-(release 2026.12.22). The Obico source and this image are licensed under the AGPL-3.0; see
+The image is built from **unmodified** upstream source. [`upstream.txt`](upstream.txt)
+records the exact release and commit. The Obico source and this image are licensed under the AGPL-3.0; see
 [LICENSE](LICENSE). Upstream copyright notices still apply. This repository's workflow,
 logo and documentation are separate project materials.
