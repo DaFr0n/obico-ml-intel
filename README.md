@@ -133,6 +133,20 @@ GitHub may create the GHCR package as private initially. If the first image is n
 - **GPU initialisation fails:** Check compatibility between the Intel GPU, host kernel driver and installed Level Zero/OpenCL runtime.
 - **Health check works but detection is slow:** Health is only an API response check. Check provider/device initialisation and GPU utilisation during inference.
 
-## Licence and notices
+## Upstream projects, source and attribution
 
-The upstream Obico server source is licensed under the GNU Affero General Public License, version 3 (AGPL-3.0). The upstream licence text is included in [LICENSE](LICENSE). Upstream copyright notices remain applicable to the upstream source and derived image. This repository's workflow, logo and documentation are separate project materials.
+| Project | Used for | Licence |
+|---|---|---|
+| [Obico Server](https://github.com/TheSpaghettiDetective/obico-server) by TheSpaghettiDetective | The ML API, detection model and [`Dockerfile.intel`](https://github.com/TheSpaghettiDetective/obico-server/blob/3c9c9d331dce33638d64bd024de84fb7119f0a1d/ml_api/Dockerfile.intel) | AGPL-3.0 |
+| [OpenVINO](https://github.com/openvinotoolkit/openvino) by Intel | Runs the model on Intel GPUs | Apache-2.0 |
+| [ONNX Runtime](https://github.com/microsoft/onnxruntime) by Microsoft | Loads the model | MIT |
+
+Upstream support for Intel GPUs was contributed by
+[dalgibbard](https://github.com/dalgibbard) in
+[pull request #1170](https://github.com/TheSpaghettiDetective/obico-server/pull/1170).
+
+The image is built from **unmodified** upstream source at commit
+[`3c9c9d33`](https://github.com/TheSpaghettiDetective/obico-server/tree/3c9c9d331dce33638d64bd024de84fb7119f0a1d/ml_api)
+(release 2026.12.22). The Obico source and this image are licensed under the AGPL-3.0; see
+[LICENSE](LICENSE). Upstream copyright notices still apply. This repository's workflow,
+logo and documentation are separate project materials.
